@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NRI Dual-Country Tax Estimator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff; --bg2: #f5f5f3; --bg3: #eeede8;
+    --text: #1a1a18; --text2: #5a5a56; --text3: #9a9a94;
+    --border: rgba(0,0,0,0.12); --border2: rgba(0,0,0,0.22);
+    --blue-bg: #e8f0fc; --blue-text: #1a4fa0;
+    --green-bg: #e4f5ec; --green-text: #1a7a48;
+    --red-bg: #fceaea; --red-text: #b42020;
+    --warn-bg: #fdf5e0; --warn-text: #8a6000;
+    --radius: 8px; --radius-lg: 12px;
+    --shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e1c; --bg2: #2a2a28; --bg3: #323230;
+      --text: #e8e8e2; --text2: #a0a09a; --text3: #606060;
+      --border: rgba(255,255,255,0.10); --border2: rgba(255,255,255,0.20);
+      --blue-bg: #0e2040; --blue-text: #7ab0f0;
+      --green-bg: #0e2818; --green-text: #5ab87a;
+      --red-bg: #2a1010; --red-text: #f08080;
+      --warn-bg: #2a2010; --warn-text: #d4a840;
+    }
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; background: var(--bg3); color: var(--text); line-height: 1.5; min-height: 100vh; }
+  .page-header { background: #1a1a18; color: #fff; padding: 20px 0; }
+  .page-header-inner { max-width: 780px; margin: 0 auto; padding: 0 24px; }
+  .page-header h1 { font-size: 20px; font-weight: 600; margin-bottom: 2px; }
+  .page-header p { font-size: 13px; color: rgba(255,255,255,0.6); }
+  .disclaimer-bar { background: var(--warn-bg); border-bottom: 1px solid rgba(138,96,0,0.2); padding: 10px 24px; text-align: center; font-size: 12px; color: var(--warn-text); }
+  .container { max-width: 780px; margin: 0 auto; padding: 24px; }
+  .section { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 20px 24px; margin-bottom: 16px; box-shadow: var(--shadow); }
+  .section-title { font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 16px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  label { font-size: 13px; color: var(--text2); }
+  .input-wrap { position: relative; }
+  .prefix { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--text3); pointer-events: none; }
+  input[type=number], select { width: 100%; height: 38px; border: 0.5px solid var(--border2); border-radius: var(--radius); background: var(--bg2); color: var(--text); font-size: 14px; padding: 0 10px; transition: border-color 0.15s; }
+  input[type=number] { padding-left: 24px; }
+  input[type=number]:focus, select:focus { outline: none; border-color: var(--blue-text); box-shadow: 0 0 0 3px rgba(26,79,160,0.12); }
+  select { cursor: pointer; }
+  .note { font-size: 11.5px; color: var(--text3); line-height: 1.5; }
+  .note.info { color: var(--blue-text); }
+  .banner { border-radius: var(--radius); padding: 12px 16px; font-size: 13px; margin-top: 12px; display: none; line-height: 1.6; }
+  .banner.show { display: block; }
+  .banner.warn { background: var(--warn-bg); color: var(--warn-text); }
+  .banner.ok { background: var(--green-bg); color: var(--green-text); }
+  .info-box { background: var(--blue-bg); border-radius: var(--radius); padding: 14px 16px; font-size: 13px; color: var(--blue-text); line-height: 1.7; margin-bottom: 14px; }
+  .info-box strong { display: block; font-weight: 600; margin-bottom: 4px; }
+  .sale-toggle-row { display: flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; margin-bottom: 16px; user-select: none; }
+  .toggle-track { position: relative; width: 38px; height: 22px; background: var(--border2); border-radius: 11px; transition: background 0.2s; flex-shrink: 0; }
+  .toggle-track.on { background: var(--blue-text); }
+  .toggle-knob { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; background: white; border-radius: 50%; transition: transform 0.2s; }
+  .toggle-track.on .toggle-knob { transform: translateX(16px); }
+  .sale-body { display: none; }
+  .sale-body.show { display: block; }
+  .btn-primary { display: block; width: 100%; height: 46px; border: none; border-radius: var(--radius); background: #1a1a18; color: #fff; font-size: 15px; font-weight: 500; cursor: pointer; margin-top: 6px; transition: opacity 0.15s; }
+  .btn-primary:hover { opacity: 0.85; }
+  .btn-download { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 46px; border: 0.5px solid var(--border2); border-radius: var(--radius); background: var(--bg2); color: var(--text); font-size: 15px; font-weight: 500; cursor: pointer; margin-top: 12px; transition: all 0.15s; }
+  .btn-download:hover { background: var(--bg); border-color: var(--text2); }
+  .btn-download svg { width: 17px; height: 17px; flex-shrink: 0; }
+  .results { display: none; margin-top: 8px; }
+  .results.show { display: block; }
+  .breakdown { border: 0.5px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 14px; }
+  .brow { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; font-size: 13px; border-bottom: 0.5px solid var(--border); gap: 12px; }
+  .brow:last-child { border-bottom: none; }
+  .brow.head { background: var(--bg2); font-weight: 600; font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.05em; }
+  .brow.total { font-weight: 600; background: var(--bg2); }
+  .brow .lbl { flex: 1; }
+  .brow .amt { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 13px; }
+  .neg { color: var(--red-text); }
+  .pos { color: var(--green-text); }
+  .warn-t { color: var(--warn-text); }
+  .cards-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .cards-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .metric { background: var(--bg2); border-radius: var(--radius); padding: 14px 16px; }
+  .metric-label { font-size: 11.5px; color: var(--text2); margin-bottom: 4px; }
+  .metric-value { font-size: 22px; font-weight: 600; }
+  .metric-sub { font-size: 11px; color: var(--text3); margin-top: 3px; line-height: 1.4; }
+  .metric.highlight { background: var(--blue-bg); }
+  .metric.highlight .metric-label, .metric.highlight .metric-value { color: var(--blue-text); }
+  .metric.warn { background: var(--warn-bg); }
+  .metric.warn .metric-label, .metric.warn .metric-value { color: var(--warn-text); }
+  .metric.danger { background: var(--red-bg); }
+  .metric.danger .metric-label, .metric.danger .metric-value { color: var(--red-text); }
+  .metric.ok { background: var(--green-bg); }
+  .metric.ok .metric-label, .metric.ok .metric-value { color: var(--green-text); }
+  .dtaa-box { background: var(--green-bg); border-radius: var(--radius); padding: 14px 16px; font-size: 13px; color: var(--green-text); line-height: 1.7; margin-bottom: 12px; }
+  .dtaa-box strong { display: block; font-weight: 600; margin-bottom: 6px; }
+  .caveat { font-size: 11.5px; color: var(--text3); border-top: 0.5px solid var(--border); padding-top: 12px; margin-top: 4px; line-height: 1.7; }
+  .res-title { font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 12px; }
+  @media (max-width: 580px) { .grid-2,.grid-3,.cards-grid,.cards-grid-3 { grid-template-columns: 1fr; } .container { padding: 16px; } .section { padding: 16px; } }
+  .page-footer { text-align: center; padding: 24px; font-size: 12px; color: var(--text3); }
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <div class="page-header-inner">
+    <h1>NRI Dual-Country Tax Estimator</h1>
+    <p>US rental &middot; 401(k) ECI &middot; FDAP &middot; Property sale &middot; India DTAA offset</p>
+  </div>
+</div>
+<div class="disclaimer-bar">For planning purposes only &mdash; not professional tax advice. Consult a cross-border CPA and CA before filing.</div>
+
+<div class="container">
+
+  <div class="section">
+    <div class="section-title">Tax year &amp; residency status</div>
+    <div class="grid-3">
+      <div class="field"><label>US tax year</label>
+        <select id="tax-year"><option value="2024">2024</option><option value="2025" selected>2025</option><option value="2026">2026</option></select>
+      </div>
+      <div class="field"><label>India tax status</label>
+        <select id="india-status"><option value="RNOR">RNOR &mdash; foreign income exempt</option><option value="ROR">ROR &mdash; taxed on global income</option></select>
+      </div>
+      <div class="field"><label>India salary tax slab</label>
+        <select id="india-slab"><option value="20">20% slab</option><option value="30">30% slab</option></select>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">US rental income (annual, USD)</div>
+    <div class="grid-2">
+      <div class="field"><label>Gross rental income</label><div class="input-wrap"><span class="prefix">$</span><input type="number" id="gross-rent" value="30000" min="0"></div></div>
+      <div class="field"><label>Mortgage interest paid</label><div class="input-wrap"><span class="prefix">$</span><input type="number" id="mortgage" value="18000" min="0"></div></div>
+      <div class="field"><label>Property tax (annual)</label><div class="input-wrap"><span class="prefix">$</span><input type="number" id="prop-tax" value="0" min="0"></div></div>
+      <div class="field"><label>Property management fees</label><div class="input-wrap"><span class="prefix">$</span><input type="number" id="mgmt" value="2400" min="0"></div></div>
+      <div class="field"><label>Home insurance</label><div class="input-wrap"><span class="prefix">$</span><input type="number" id="insurance" value="1800" min="0"></div></div>
+      <div class="field"><label>HOA fees</label><div class="input-wrap"><span class="prefix">$</span><input type="number" id="hoa" value="1200" min="0"></div></div>
+      <div class="field"><label>Other deductible expenses</label><div class="input-wrap"><span class="prefix">$</span><input type="number" id="other-exp" value="0" min="0"></div><div class="note">Repairs, depreciation taken, etc.</div></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">401(k) / IRA withdrawal &mdash; ECI (taxed at graduated rates)</div>
+    <div class="info-box">
+      <strong>401(k) is ECI, not FDAP &mdash; taxed at graduated rates</strong>
+      A 401(k) / IRA lump-sum withdrawal is deferred compensation classified as Effectively Connected Income (ECI). It is combined with your net rental income and taxed together at NRA graduated rates on Form 1040-NR &mdash; not at a flat 30%. The 30% withheld by the plan administrator is a prepayment; any excess is refunded when you file. This is different from passive FDAP income (dividends, interest) which stays at flat 30%.
+    </div>
+    <div class="grid-2">
+      <div class="field"><label>Your age</label>
+        <input type="number" id="user-age" min="18" max="100" placeholder="e.g. 52" oninput="checkAge()">
+        <div class="note">Determines 10% early withdrawal penalty (under age 59.5)</div>
+      </div>
+      <div class="field"><label>401(k) / IRA lump-sum withdrawal</label>
+        <div class="input-wrap"><span class="prefix">$</span><input type="number" id="lumpsum" value="0" min="0" oninput="checkAge()"></div>
+        <div class="note">Combined with net rental income &mdash; taxed at graduated NRA rates</div>
+      </div>
+      <div class="field"><label>401(k) withholding already remitted to IRS</label>
+        <div class="input-wrap"><span class="prefix">$</span><input type="number" id="lumpsum-withheld" value="0" min="0"></div>
+        <div class="note">From Form 1099-R box 4. Prepayment &mdash; excess refunded on 1040-NR.</div>
+      </div>
+    </div>
+    <div class="banner warn" id="penalty-banner"></div>
+    <div class="banner ok" id="no-penalty-banner"></div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">FDAP income &mdash; passive income at flat 30%</div>
+    <div class="info-box">
+      <strong>FDAP: dividends, interest, royalties &mdash; flat 30%, no deductions</strong>
+      I-Bond / Treasury interest paid directly has no withholding at source &mdash; the 30% tax is owed when you file Form 1040-NR. Enter 0 in the withholding field for such income.
+    </div>
+    <div class="grid-2">
+      <div class="field"><label>FDAP income (dividends, interest, royalties)</label>
+        <div class="input-wrap"><span class="prefix">$</span><input type="number" id="fdap" value="0" min="0"></div>
+      </div>
+      <div class="field"><label>FDAP withholding already remitted to IRS</label>
+        <div class="input-wrap"><span class="prefix">$</span><input type="number" id="fdap-withheld" value="0" min="0"></div>
+        <div class="note">Enter 0 if no withholding at source (e.g. I-Bond / Treasury direct)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Property sale &amp; FIRPTA</div>
+    <label class="sale-toggle-row" onclick="toggleSale()">
+      <div class="toggle-track" id="sale-track"><div class="toggle-knob"></div></div>
+      <span id="sale-toggle-label">Include a property sale in this calculation</span>
+    </label>
+    <div class="sale-body" id="sale-body">
+      <div class="grid-2">
+        <div class="field"><label>Expected sale price</label><div class="input-wrap"><span class="prefix">$</span><input type="number" id="sale-price" value="800000" min="0"></div></div>
+        <div class="field"><label>Original purchase price</label><div class="input-wrap"><span class="prefix">$</span><input type="number" id="purchase-price" value="525000" min="0"></div></div>
+        <div class="field"><label>Capital improvements</label><div class="input-wrap"><span class="prefix">$</span><input type="number" id="improvements" value="0" min="0"></div><div class="note">Increases adjusted basis</div></div>
+        <div class="field"><label>Total depreciation claimed</label><div class="input-wrap"><span class="prefix">$</span><input type="number" id="depreciation-taken" value="0" min="0"></div><div class="note">Reduces basis; recaptured at 25% on sale</div></div>
+        <div class="field"><label>Selling costs (agent, closing)</label><div class="input-wrap"><span class="prefix">$</span><input type="number" id="selling-costs" value="0" min="0"></div><div class="note">Reduces taxable gain</div></div>
+        <div class="field"><label>Years property owned</label><input type="number" id="years-owned" value="5" min="1" max="50"><div class="note">&gt;1 year = long-term capital gains rates</div></div>
+      </div>
+      <div class="field" style="margin-top:14px;"><label>Section 121 exclusion eligibility</label>
+        <select id="sec121" onchange="togglePartial()">
+          <option value="none">Not eligible</option>
+          <option value="full">Fully eligible &mdash; lived in 2 of last 5 years</option>
+          <option value="partial">Partial eligibility (enter amount below)</option>
+        </select>
+        <div class="note info" style="margin-top:4px;">Up to $500,000 exclusion (MFJ) or $250,000 (single)</div>
+      </div>
+      <div class="field" id="partial-excl-field" style="margin-top:14px;display:none;">
+        <label>Partial Section 121 exclusion amount</label>
+        <div class="input-wrap"><span class="prefix">$</span><input type="number" id="partial-excl" value="0" min="0"></div>
+      </div>
+      <div class="field" style="margin-top:14px;"><label>Filing status (for Section 121)</label>
+        <select id="filing-status"><option value="mfj">Married filing jointly &mdash; $500,000 exclusion</option><option value="single">Single &mdash; $250,000 exclusion</option></select>
+      </div>
+      <div class="info-box" style="margin-top:14px;"><strong>FIRPTA: 15% withheld at closing on gross sale price (IRC &sect;1445)</strong>Prepayment only. File Form 1040-NR to compute actual capital gains tax and claim any excess as a refund. File Form 8288-B before closing to reduce withholding if actual gain is much less than 15% of price.</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">US state income tax</div>
+    <div class="info-box">
+      <strong>State taxes on NRA rental &amp; retirement income</strong>
+      Most US states tax NRA rental income and 401(k) distributions at their regular income tax rates. Nine states have no income tax (FL, TX, NV, WA, WY, SD, AK, TN, NH). Select your state to auto-fill the rate, or enter a custom rate. State tax is levied on the same ECI base (net rental + 401k) and FDAP income. State taxes paid are also creditable against India tax under DTAA, further reducing your India liability.
+    </div>
+    <div class="grid-3">
+      <div class="field">
+        <label>State where property is located</label>
+        <select id="state-select" onchange="fillStateRate()">
+          <option value="">-- Select state --</option>
+          <option value="AK">Alaska (0% &mdash; no income tax)</option>
+          <option value="AL">Alabama (5.0%)</option>
+          <option value="AZ">Arizona (2.5%)</option>
+          <option value="AR">Arkansas (4.4%)</option>
+          <option value="CA">California (9.3% mid bracket)</option>
+          <option value="CO">Colorado (4.4%)</option>
+          <option value="CT">Connecticut (6.99%)</option>
+          <option value="DC">Washington DC (10.75%)</option>
+          <option value="DE">Delaware (6.6%)</option>
+          <option value="FL">Florida (0% &mdash; no income tax)</option>
+          <option value="GA">Georgia (5.49%)</option>
+          <option value="HI">Hawaii (11.0%)</option>
+          <option value="ID">Idaho (5.8%)</option>
+          <option value="IL">Illinois (4.95%)</option>
+          <option value="IN">Indiana (3.15%)</option>
+          <option value="IA">Iowa (6.0%)</option>
+          <option value="KS">Kansas (5.7%)</option>
+          <option value="KY">Kentucky (4.5%)</option>
+          <option value="LA">Louisiana (4.25%)</option>
+          <option value="ME">Maine (7.15%)</option>
+          <option value="MD">Maryland (5.75%)</option>
+          <option value="MA">Massachusetts (5.0%)</option>
+          <option value="MI">Michigan (4.25%)</option>
+          <option value="MN">Minnesota (9.85%)</option>
+          <option value="MS">Mississippi (4.7%)</option>
+          <option value="MO">Missouri (4.95%)</option>
+          <option value="MT">Montana (6.75%)</option>
+          <option value="NC">North Carolina (4.5%)</option>
+          <option value="ND">North Dakota (2.5%)</option>
+          <option value="NE">Nebraska (5.84%)</option>
+          <option value="NH">New Hampshire (0% &mdash; no income tax)</option>
+          <option value="NJ">New Jersey (10.75%)</option>
+          <option value="NM">New Mexico (5.9%)</option>
+          <option value="NV">Nevada (0% &mdash; no income tax)</option>
+          <option value="NY">New York (10.9%)</option>
+          <option value="OH">Ohio (3.75%)</option>
+          <option value="OK">Oklahoma (4.75%)</option>
+          <option value="OR">Oregon (9.9%)</option>
+          <option value="PA">Pennsylvania (3.07%)</option>
+          <option value="RI">Rhode Island (5.99%)</option>
+          <option value="SC">South Carolina (6.4%)</option>
+          <option value="SD">South Dakota (0% &mdash; no income tax)</option>
+          <option value="TN">Tennessee (0% &mdash; no income tax)</option>
+          <option value="TX">Texas (0% &mdash; no income tax)</option>
+          <option value="UT">Utah (4.65%)</option>
+          <option value="VA">Virginia (5.75%)</option>
+          <option value="VT">Vermont (8.75%)</option>
+          <option value="WA">Washington (0% &mdash; no income tax)</option>
+          <option value="WI">Wisconsin (7.65%)</option>
+          <option value="WV">West Virginia (6.5%)</option>
+          <option value="WY">Wyoming (0% &mdash; no income tax)</option>
+          <option value="custom">Custom / override rate</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>State income tax rate (%)</label>
+        <input type="number" id="state-rate" value="0" min="0" max="20" step="0.01" placeholder="e.g. 4.5">
+        <div class="note">Auto-filled from state selection above. Edit to override.</div>
+      </div>
+      <div class="field">
+        <label>State withholding already paid</label>
+        <div class="input-wrap"><span class="prefix">$</span><input type="number" id="state-withheld" value="0" min="0"></div>
+        <div class="note">State tax withheld at source (often $0 for NRAs &mdash; most pay on filing)</div>
+      </div>
+    </div>
+    <div class="banner ok show" id="no-state-tax-banner" style="display:none;">This state has no income tax &mdash; $0 state tax obligation.</div>
+  </div>
+
+  <button class="btn-primary" onclick="calculate()">Calculate tax liability &rarr;</button>
+
+  <div class="results" id="results">
+    <br>
+    <div class="section"><div class="res-title">Step 1 &mdash; US rental net income</div><div class="breakdown" id="rental-breakdown"></div></div>
+    <div class="section"><div class="res-title">Step 2 &mdash; Total ECI (net rental + 401k) &mdash; graduated NRA rates</div><div class="breakdown" id="eci-breakdown"></div></div>
+    <div class="section"><div class="res-title">Step 3 &mdash; FDAP income &mdash; flat 30%</div><div class="breakdown" id="fdap-breakdown"></div></div>
+    <div id="sale-results" style="display:none;">
+      <div class="section"><div class="res-title">Property sale &mdash; gain computation</div><div class="breakdown" id="gain-breakdown"></div></div>
+      <div class="section"><div class="res-title">FIRPTA withholding vs actual tax &mdash; refund estimate</div><div class="breakdown" id="firpta-breakdown"></div><div class="cards-grid-3" id="firpta-cards" style="margin-top:14px;"></div></div>
+      <div class="section"><div class="res-title">India tax on property sale</div><div id="india-sale-content"></div></div>
+    </div>
+    <div class="section"><div class="res-title">Step 4 &mdash; IRS reconciliation &mdash; balance due or refund</div><div class="breakdown" id="irs-reconciliation"></div><div class="cards-grid" id="irs-balance-cards" style="margin-top:14px;"></div></div>
+    <div class="section" id="state-tax-section" style="display:none;"><div class="res-title">Step 5 &mdash; US state income tax</div><div class="breakdown" id="state-breakdown"></div><div class="cards-grid" id="state-cards" style="margin-top:14px;"></div></div>
+    <div class="section"><div class="res-title">Step 6 &mdash; India tax treatment</div><div id="india-content"></div></div>
+    <div class="section"><div class="res-title">Overall summary &mdash; federal + state + India</div><div class="cards-grid" id="summary-cards"></div><p class="caveat" id="caveat-text"></p></div>
+
+    <button class="btn-download" onclick="downloadReport()">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v8M5 7l3 3 3-3M2 11v1a2 2 0 002 2h8a2 2 0 002-2v-1"/></svg>
+      Download tax report as PDF
+    </button>
+  </div>
+</div>
+<div class="page-footer">NRI Dual-Country Tax Estimator &mdash; For planning purposes only &mdash; Not professional tax advice</div>
+
+<script>
+let saleOn = false;
+let reportData = null;
+// ── State tax rates lookup ─────────────────────────────────────
+const STATE_RATES = {
+  AK:0, FL:0, NV:0, NH:0, SD:0, TN:0, TX:0, WA:0, WY:0,
+  AL:5.0, AZ:2.5, AR:4.4, CA:9.3, CO:4.4, CT:6.99, DC:10.75,
+  DE:6.6, GA:5.49, HI:11.0, ID:5.8, IL:4.95, IN:3.15, IA:6.0,
+  KS:5.7, KY:4.5, LA:4.25, ME:7.15, MD:5.75, MA:5.0, MI:4.25,
+  MN:9.85, MS:4.7, MO:4.95, MT:6.75, NC:4.5, ND:2.5, NE:5.84,
+  NJ:10.75, NM:5.9, NY:10.9, OH:3.75, OK:4.75, OR:9.9, PA:3.07,
+  RI:5.99, SC:6.4, UT:4.65, VA:5.75, VT:8.75, WI:7.65, WV:6.5
+};
+const NO_TAX_STATES = new Set(['AK','FL','NV','NH','SD','TN','TX','WA','WY']);
+
+function fillStateRate() {
+  const st = document.getElementById('state-select').value;
+  const banner = document.getElementById('no-state-tax-banner');
+  if (!st || st === 'custom') { banner.style.display='none'; return; }
+  const rate = STATE_RATES[st] !== undefined ? STATE_RATES[st] : 0;
+  document.getElementById('state-rate').value = rate;
+  if (NO_TAX_STATES.has(st)) {
+    banner.style.display='block';
+  } else {
+    banner.style.display='none';
+  }
+}
+
+
+
+const usBrackets = {
+  2024:[11600,47150,100525,201050,383900,487450],
+  2025:[11925,48475,103350,197300,394600,501050],
+  2026:[12200,49750,106200,202550,405300,514900]
+};
+const ordRates = [0.10,0.12,0.22,0.24,0.32,0.35,0.37];
+const ltcgT = { 2024:[47025,518900], 2025:[48350,533400], 2026:[49600,547800] };
+
+function gradTax(income, year) {
+  if (income <= 0) return 0;
+  const b = usBrackets[year], brackets = [0,...b,Infinity];
+  let tax = 0;
+  for (let i=0; i<ordRates.length; i++) {
+    const chunk = Math.max(0, Math.min(income,brackets[i+1]) - brackets[i]);
+    tax += chunk * ordRates[i];
+    if (income <= brackets[i+1]) break;
+  }
+  return tax;
+}
+
+function gradTaxDetail(income, year) {
+  if (income <= 0) return { tax:0, rows:[] };
+  const b = usBrackets[year], brackets = [0,...b,Infinity];
+  let tax=0, rows=[];
+  for (let i=0; i<ordRates.length; i++) {
+    if (income <= brackets[i]) break;
+    const chunk = Math.max(0, Math.min(income,brackets[i+1]) - brackets[i]);
+    const t = chunk * ordRates[i];
+    tax += t;
+    rows.push({ rate:ordRates[i], from:brackets[i], to:Math.min(income,brackets[i+1]), chunk, t });
+  }
+  return { tax, rows };
+}
+
+function ltcgRate(gain, year) {
+  const [t0,t20] = ltcgT[year];
+  return gain<=t0 ? 0 : gain<=t20 ? 0.15 : 0.20;
+}
+
+function fmt(n, p='$') {
+  if (n<0) return '-'+p+Math.abs(Math.round(n)).toLocaleString();
+  return p+Math.round(n).toLocaleString();
+}
+function row(l,v,c='') { return `<div class="brow"><span class="lbl">${l}</span><span class="amt ${c}">${v}</span></div>`; }
+function head(t) { return `<div class="brow head"><span class="lbl">${t}</span></div>`; }
+function trow(l,v,c='') { return `<div class="brow total"><span class="lbl">${l}</span><span class="amt ${c}">${v}</span></div>`; }
+function card(l,v,s,c='') { return `<div class="metric ${c}"><div class="metric-label">${l}</div><div class="metric-value">${v}</div><div class="metric-sub">${s}</div></div>`; }
+function g(id) { return parseFloat(document.getElementById(id).value)||0; }
+function s(id) { return document.getElementById(id).value; }
+
+function toggleSale() {
+  saleOn = !saleOn;
+  document.getElementById('sale-track').classList.toggle('on',saleOn);
+  document.getElementById('sale-body').classList.toggle('show',saleOn);
+  document.getElementById('sale-toggle-label').textContent = saleOn ? 'Property sale included' : 'Include a property sale in this calculation';
+}
+function togglePartial() {
+  document.getElementById('partial-excl-field').style.display = s('sec121')==='partial'?'block':'none';
+}
+function checkAge() {
+  const age = parseFloat(document.getElementById('user-age').value);
+  const ls = g('lumpsum');
+  const pb=document.getElementById('penalty-banner'), nb=document.getElementById('no-penalty-banner');
+  pb.classList.remove('show'); nb.classList.remove('show');
+  if (!age||!ls) return;
+  if (age<59.5) { pb.innerHTML=`<strong>Early withdrawal penalty applies</strong> &mdash; Age ${age} &lt; 59.5. A 10% penalty (IRC &sect;72(t)) = <strong>${fmt(ls*0.10)}</strong> will be added. This is NOT creditable under the India-US DTAA.`; pb.classList.add('show'); }
+  else { nb.innerHTML=`Age ${age} is 59.5 or older &mdash; no early withdrawal penalty.`; nb.classList.add('show'); }
+}
+
+function calculate() {
+  const year = parseInt(s('tax-year'));
+  const indiaStatus = s('india-status');
+  const indiaSlab = parseInt(s('india-slab'))/100;
+
+  const grossRent = g('gross-rent'), mortgage = g('mortgage'), propTax = g('prop-tax');
+  const mgmt = g('mgmt'), insurance = g('insurance'), hoa = g('hoa'), otherExp = g('other-exp');
+  const lumpsum = g('lumpsum'), lumpsumWithheld = g('lumpsum-withheld');
+  const fdap = g('fdap'), fdapWithheld = g('fdap-withheld');
+  const userAge = parseFloat(document.getElementById('user-age').value);
+  const earlyPenalty = lumpsum>0 && userAge && userAge<59.5;
+  const earlyPenaltyAmt = earlyPenalty ? lumpsum*0.10 : 0;
+  const stateName = document.getElementById('state-select').options[document.getElementById('state-select').selectedIndex]?.text || '';
+  const stateCode = document.getElementById('state-select').value || '';
+  const stateRatePct = parseFloat(document.getElementById('state-rate').value) || 0;
+  const stateRate = stateRatePct / 100;
+  const stateWithheld = g('state-withheld');
+  const hasStateTax = stateRate > 0;
+
+  // ── STEP 1: RENTAL NET ─────────────────────
+  const totalExp = mortgage+propTax+mgmt+insurance+hoa+otherExp;
+  const netRental = grossRent - totalExp;
+
+  let rb = head('Rental income calculation');
+  rb += row('Gross rental income', fmt(grossRent));
+  if (mortgage)  rb += row('Mortgage interest paid', fmt(-mortgage), 'neg');
+  if (propTax)   rb += row('Property tax', fmt(-propTax), 'neg');
+  if (mgmt)      rb += row('Property management fees', fmt(-mgmt), 'neg');
+  if (insurance) rb += row('Home insurance', fmt(-insurance), 'neg');
+  if (hoa)       rb += row('HOA fees', fmt(-hoa), 'neg');
+  if (otherExp)  rb += row('Other deductible expenses', fmt(-otherExp), 'neg');
+  rb += trow('Net rental income', fmt(netRental), netRental<0?'neg':'pos');
+  document.getElementById('rental-breakdown').innerHTML = rb;
+
+  // ── STEP 2: ECI = NET RENTAL + 401K ───────
+  const netRentalForECI = Math.max(0, netRental); // losses don't offset 401k for NRA ECI
+  const totalECI = netRentalForECI + lumpsum;
+  const eciDetail = gradTaxDetail(totalECI, year);
+  const eciTax = eciDetail.tax;
+
+  let eb = head('ECI = net rental + 401(k) &mdash; combined &amp; taxed at graduated NRA rates on Form 1040-NR');
+  eb += row('Net rental income (ECI)', fmt(netRentalForECI));
+  if (netRental<0) eb += row('Note: rental net loss floored at $0 for ECI (losses may carry forward)', '', 'warn-t');
+  eb += row('401(k) / IRA withdrawal (ECI &mdash; deferred compensation)', fmt(lumpsum));
+  eb += trow('Total ECI', fmt(totalECI));
+  if (totalECI > 0) {
+    eb += head('Graduated NRA rate breakdown &mdash; tax year ' + year);
+    eciDetail.rows.forEach(r => {
+      eb += row(`${(r.rate*100).toFixed(0)}% on $${Math.round(r.from).toLocaleString()} &ndash; $${Math.round(r.to).toLocaleString()}`, fmt(r.t), 'neg');
+    });
+    eb += trow('Income tax on total ECI', fmt(eciTax), 'neg');
+    eb += row('Effective tax rate on ECI', (eciTax/totalECI*100).toFixed(1)+'%', 'neg');
+  }
+  if (earlyPenalty) {
+    eb += row(`Early withdrawal penalty @ 10% (IRC &sect;72(t)) &mdash; age ${userAge} &lt; 59.5`, fmt(earlyPenaltyAmt), 'warn-t');
+    eb += trow('Total ECI obligation (income tax + penalty)', fmt(eciTax+earlyPenaltyAmt), 'neg');
+  }
+  document.getElementById('eci-breakdown').innerHTML = eb;
+
+  // ── STEP 3: FDAP ───────────────────────────
+  const fdapTax = fdap*0.30;
+  let fdb = '';
+  if (fdap>0) {
+    fdb += head('FDAP income &mdash; flat 30% NRA rate, no deductions');
+    fdb += row('FDAP gross income', fmt(fdap));
+    fdb += row('Tax owed @ 30%', fmt(fdapTax), 'neg');
+    if (fdapWithheld>0) {
+      fdb += row('Already withheld at source', fmt(fdapWithheld), 'pos');
+      fdb += trow('FDAP tax still to pay with 1040-NR', fmt(fdapTax-fdapWithheld), fdapTax>fdapWithheld?'neg':'pos');
+    } else {
+      fdb += row('Withheld at source: $0 &mdash; not withheld (e.g. I-Bond / Treasury direct)', '', 'warn-t');
+      fdb += trow('FDAP tax to pay when filing 1040-NR', fmt(fdapTax), 'neg');
+    }
+  } else {
+    fdb += head('No FDAP income entered');
+    fdb += row('Enter dividends, I-Bond interest, royalties above', '&mdash;');
+  }
+  document.getElementById('fdap-breakdown').innerHTML = fdb;
+
+  // ── PROPERTY SALE ──────────────────────────
+  let saleTaxActual=0, firptaWithheld=0, saleRefund=0;
+  let deprRecaptureTax=0, capitalGainTax=0, adjustedBasis=0, exclusion=0;
+  let salePrice=0, totalGain=0;
+
+  if (saleOn) {
+    document.getElementById('sale-results').style.display='';
+    salePrice = g('sale-price');
+    const purchasePrice=g('purchase-price'), improvements=g('improvements');
+    const deprTaken=g('depreciation-taken'), sellingCosts=g('selling-costs');
+    const yearsOwned=parseInt(document.getElementById('years-owned').value)||1;
+    const sec121=s('sec121'), filingStatus=s('filing-status'), isLT=yearsOwned>1;
+
+    adjustedBasis = purchasePrice+improvements-deprTaken;
+    totalGain = salePrice-adjustedBasis-sellingCosts;
+    if (sec121==='full') exclusion=Math.min(filingStatus==='mfj'?500000:250000,Math.max(0,totalGain-deprTaken));
+    else if (sec121==='partial') exclusion=Math.min(g('partial-excl'),Math.max(0,totalGain-deprTaken));
+
+    const deprGain=Math.min(deprTaken,Math.max(0,totalGain));
+    const cgAfterExcl=Math.max(0,totalGain-deprTaken-exclusion);
+    deprRecaptureTax=deprGain*0.25;
+    capitalGainTax=isLT?cgAfterExcl*ltcgRate(cgAfterExcl,year):gradTax(cgAfterExcl,year);
+    saleTaxActual=deprRecaptureTax+capitalGainTax;
+    firptaWithheld=salePrice*0.15;
+    saleRefund=firptaWithheld-saleTaxActual;
+
+    let gb=head('Capital gain computation');
+    gb+=row('Sale price',fmt(salePrice));
+    gb+=row('Original purchase price',fmt(-purchasePrice),'neg');
+    if(improvements) gb+=row('Capital improvements',fmt(improvements),'pos');
+    if(deprTaken) gb+=row('Accumulated depreciation (reduces basis)',fmt(-deprTaken),'neg');
+    gb+=row('Adjusted basis',fmt(adjustedBasis));
+    if(sellingCosts) gb+=row('Selling costs',fmt(-sellingCosts),'neg');
+    gb+=trow('Total gain before exclusion',fmt(totalGain));
+    if(exclusion) gb+=row('Section 121 exclusion',fmt(-exclusion),'pos');
+    if(deprTaken) gb+=row('Depreciation recapture gain (taxed @ 25%)',fmt(deprGain));
+    gb+=row(`Capital gain taxable (${isLT?'long-term':'short-term'})`,fmt(cgAfterExcl));
+    gb+=trow('Net taxable gain',fmt(deprGain+cgAfterExcl));
+    document.getElementById('gain-breakdown').innerHTML=gb;
+
+    const cgLabel=isLT?(ltcgRate(cgAfterExcl,year)*100).toFixed(0)+'% LTCG':'graduated';
+    let fb2=head('FIRPTA withholding vs actual US tax on sale');
+    fb2+=row('Gross sale price',fmt(salePrice));
+    fb2+=row('FIRPTA withholding @ 15% of gross (IRC &sect;1445)',fmt(firptaWithheld),'neg');
+    fb2+=row('Depreciation recapture tax @ 25%',fmt(deprRecaptureTax),'neg');
+    fb2+=row('Capital gains tax @ '+cgLabel,fmt(capitalGainTax),'neg');
+    fb2+=trow('Actual US tax on sale',fmt(saleTaxActual),'neg');
+    fb2+=`<div class="brow total ${saleRefund>=0?'pos':'neg'}"><span class="lbl">Estimated FIRPTA refund &mdash; file Form 1040-NR</span><span class="amt">${saleRefund>=0?'+':''}${fmt(saleRefund)}</span></div>`;
+    document.getElementById('firpta-breakdown').innerHTML=fb2;
+
+    const refPct=firptaWithheld>0?Math.round(saleRefund/firptaWithheld*100):0;
+    document.getElementById('firpta-cards').innerHTML=
+      card('FIRPTA withheld at closing',fmt(firptaWithheld),'15% of gross sale price','warn')+
+      card('Actual tax on sale',fmt(saleTaxActual),'Recapture + capital gains','')+
+      card(saleRefund>=0?'Estimated refund':'Balance tax due',fmt(Math.abs(saleRefund)),
+        saleRefund>=0?`~${refPct}% of withheld &mdash; file 1040-NR`:'Pay with 1040-NR',
+        saleRefund>=0?'ok':'danger');
+
+    const exRate=84; let isHtml='';
+    if (indiaStatus==='RNOR') {
+      isHtml=`<div class="dtaa-box"><strong>RNOR &mdash; property sale gain not taxable in India</strong>As RNOR, US property sale gains are exempt from Indian income tax.</div>`;
+    } else {
+      const indiaGainTaxable=Math.max(0,totalGain-exclusion);
+      const indiaLTCGRate=yearsOwned>2?0.125:indiaSlab;
+      const indiaGainTax=indiaGainTaxable*indiaLTCGRate;
+      const dtaaOnSale=Math.min(saleTaxActual,indiaGainTax);
+      const netIndiaGainTax=Math.max(0,indiaGainTax-dtaaOnSale);
+      isHtml=`<div class="breakdown">${head('ROR: India tax on US property sale')}
+        ${row('Total gain (USD)',fmt(indiaGainTaxable))}
+        ${row('Approx. INR (~&#8377;84/USD)','&#8377;'+Math.round(indiaGainTaxable*exRate).toLocaleString())}
+        ${row(yearsOwned>2?'India LTCG @ 12.5% (held &gt;2 yrs)':'India STCG @ '+indiaSlab*100+'% slab','&#8377;'+Math.round(indiaGainTax*exRate).toLocaleString())}
+        ${trow('India tax on sale before DTAA','&#8377;'+Math.round(indiaGainTax*exRate).toLocaleString())}
+      </div><br>
+      <div class="dtaa-box"><strong>DTAA credit on sale (Form 67)</strong>
+      US tax paid = ${fmt(saleTaxActual)} &rarr; DTAA credit = &#8377;${Math.round(dtaaOnSale*exRate).toLocaleString()}<br>
+      <strong>Net India tax on sale = &#8377;${Math.round(netIndiaGainTax*exRate).toLocaleString()}</strong><br><br>
+      Section 121 is US-only &mdash; India taxes the full gain. File Form 67 before ITR.</div>`;
+    }
+    document.getElementById('india-sale-content').innerHTML=isHtml;
+  } else {
+    document.getElementById('sale-results').style.display='none';
+  }
+
+  // ── STEP 4: IRS RECONCILIATION ─────────────
+  const totalUSOblig = eciTax + earlyPenaltyAmt + fdapTax + (saleOn?saleTaxActual:0);
+  const totalWithheld = lumpsumWithheld + fdapWithheld + (saleOn?firptaWithheld:0);
+  const irsBalance = totalUSOblig - totalWithheld;
+
+  let irsRec = head('Total US tax obligation vs already withheld / paid to IRS');
+  irsRec += row('ECI income tax (net rental + 401k, graduated rates)', fmt(eciTax), 'neg');
+  if (earlyPenalty) irsRec += row('Early withdrawal penalty @ 10% (IRC &sect;72(t)) &mdash; not a tax, not DTAA-creditable', fmt(earlyPenaltyAmt), 'neg');
+  if (fdap>0) irsRec += row('FDAP tax @ 30% flat', fmt(fdapTax), 'neg');
+  if (saleOn) irsRec += row('Property sale tax (recapture + capital gains)', fmt(saleTaxActual), 'neg');
+  irsRec += trow('Total US tax + penalty obligation', fmt(totalUSOblig), 'neg');
+  irsRec += head('Already withheld / paid to IRS');
+  if (lumpsumWithheld>0) irsRec += row('401(k) withholding remitted (Form 1099-R box 4)', fmt(lumpsumWithheld), 'pos');
+  if (fdapWithheld>0) irsRec += row('FDAP withholding remitted', fmt(fdapWithheld), 'pos');
+  if (saleOn&&firptaWithheld>0) irsRec += row('FIRPTA withholding at closing', fmt(firptaWithheld), 'pos');
+  if (totalWithheld===0) irsRec += row('No withholding entered', '$0');
+  irsRec += trow('Total withheld / paid', fmt(totalWithheld), 'pos');
+  irsRec += `<div class="brow total ${irsBalance<=0?'pos':'neg'}">
+    <span class="lbl">${irsBalance<=0?'IRS REFUND &mdash; claim by filing Form 1040-NR':'BALANCE DUE TO IRS &mdash; pay with Form 1040-NR'}</span>
+    <span class="amt">${irsBalance<=0?'+'+fmt(Math.abs(irsBalance))+' refund':fmt(irsBalance)+' owed'}</span>
+  </div>`;
+  document.getElementById('irs-reconciliation').innerHTML = irsRec;
+  document.getElementById('irs-balance-cards').innerHTML =
+    card('Total US obligation', fmt(totalUSOblig), 'ECI tax + penalty + FDAP'+(saleOn?' + sale':''), 'warn') +
+    card(irsBalance<=0?'IRS refund expected':'IRS balance owed', fmt(Math.abs(irsBalance)),
+      irsBalance<=0?'File Form 1040-NR to claim &mdash; '+fmt(totalWithheld)+' withheld > obligation':'Pay with 1040-NR &mdash; '+fmt(totalWithheld)+' withheld < obligation',
+      irsBalance<=0?'ok':'danger');
+
+  // ── STEP 5: STATE TAX ────────────────────────
+  // State taxes apply to same ECI base (rental net + 401k) + FDAP + sale gain
+  // For sale: state taxes the total gain minus exclusion (most states no preferential LTCG rate)
+  const saleGainForState = saleOn ? Math.max(0, totalGain - exclusion) : 0;
+  const stateECITax      = totalECI * stateRate;
+  const stateFDAPTax     = fdap * stateRate;
+  const stateSaleTaxCalc = saleOn ? saleGainForState * stateRate : 0;
+  const totalStateTax  = stateECITax + stateFDAPTax + stateSaleTaxCalc;
+  const stateBalance   = totalStateTax - stateWithheld;
+
+  if (hasStateTax) {
+    document.getElementById('state-tax-section').style.display = '';
+    let stb = '';
+    stb += head('State income tax &mdash; ' + (stateName || stateCode) + ' @ ' + stateRatePct.toFixed(2) + '%');
+    stb += row('Note: most states tax NRAs on same income base as federal (ECI + FDAP)', '', 'warn-t');
+    stb += row('Total ECI (net rental + 401k)', fmt(totalECI));
+    stb += row('State tax on ECI @ ' + stateRatePct.toFixed(2) + '%', fmt(stateECITax), 'neg');
+    if (fdap > 0) {
+      stb += row('FDAP income', fmt(fdap));
+      stb += row('State tax on FDAP @ ' + stateRatePct.toFixed(2) + '%', fmt(stateFDAPTax), 'neg');
+    }
+    if (saleOn && saleGainForState > 0) {
+      stb += row('Property sale gain (net of exclusion)', fmt(saleGainForState));
+      stb += row('State tax on sale gain @ ' + stateRatePct.toFixed(2) + '% (most states: no LTCG preference)', fmt(stateSaleTaxCalc), 'neg');
+    }
+    stb += trow('Total state tax obligation', fmt(totalStateTax), 'neg');
+    if (stateWithheld > 0) {
+      stb += row('State withholding already paid', fmt(stateWithheld), 'pos');
+      stb += trow('State tax balance due / (refund)', fmt(Math.abs(stateBalance)), stateBalance > 0 ? 'neg' : 'pos');
+    } else {
+      stb += row('State withholding already paid', '$0 &mdash; typically due on filing state return', 'warn-t');
+      stb += trow('State tax to pay when filing state return', fmt(totalStateTax), 'neg');
+    }
+    document.getElementById('state-breakdown').innerHTML = stb;
+    document.getElementById('state-cards').innerHTML =
+      card('State tax obligation', fmt(totalStateTax), stateRatePct.toFixed(2) + '% on ECI + FDAP' + (saleOn ? ' + sale' : ''), 'warn') +
+      card(stateBalance <= 0 ? 'State refund' : 'State balance owed', fmt(Math.abs(stateBalance)),
+        stateBalance <= 0 ? 'State refund on filing' : 'Pay when filing state return',
+        stateBalance <= 0 ? 'ok' : 'danger');
+  } else {
+    document.getElementById('state-tax-section').style.display = 'none';
+  }
+
+  // ── STEP 6: INDIA ─────────────────────────
+  const exRate=84; let indiaHtml='';
+  if (indiaStatus==='RNOR') {
+    indiaHtml=`<div class="dtaa-box"><strong>RNOR &mdash; all US income exempt in India</strong>
+    Rental income, 401(k) withdrawals, and FDAP income are not taxable in India. Only India-source salary is taxed. No DTAA credit computation needed.</div>
+    <br><div class="breakdown">${row('US rental / 401k / FDAP income','Exempt &mdash; RNOR status','pos')}${row('India salary','Taxed at '+indiaSlab*100+'% slab &mdash; India-source only')}</div>
+    <br><div class="info-box"><strong>Section 89A / Form 10-EE &mdash; 401(k) India tax deferral</strong>
+    Even as RNOR, if your 401(k) accruals were not taxed in India during accumulation, Section 89A allows you to defer India taxation to the year of actual withdrawal. File Form 10-EE before the ITR due date to elect this treatment.</div>`;
+  } else {
+    const indiaRentalTax = Math.max(0,netRental)*indiaSlab;
+    const india401kTax   = lumpsum*indiaSlab;
+    const indiaFdapTax   = fdap*indiaSlab;
+    const totalIndiaTax  = indiaRentalTax+india401kTax+indiaFdapTax;
+    // Creditable = eciTax (covers both rental + 401k) + fdapTax (excludes penalty)
+    const creditableUS   = eciTax+fdapTax;
+    const dtaaCredit     = Math.min(creditableUS, totalIndiaTax);
+    const netIndiaTax    = Math.max(0, totalIndiaTax-dtaaCredit);
+
+    indiaHtml=`<div class="breakdown">
+      ${head('ROR: India tax on US-source income @ '+indiaSlab*100+'% slab')}
+      ${row('Net rental income (USD)',fmt(Math.max(0,netRental)))}
+      ${row('India tax on rental','&#8377;'+Math.round(indiaRentalTax*exRate).toLocaleString())}
+      ${lumpsum>0?row('India tax on 401(k) withdrawal','&#8377;'+Math.round(india401kTax*exRate).toLocaleString()):''}
+      ${fdap>0?row('India tax on FDAP income','&#8377;'+Math.round(indiaFdapTax*exRate).toLocaleString()):''}
+      ${trow('Total India tax on US income (before DTAA)','&#8377;'+Math.round(totalIndiaTax*exRate).toLocaleString())}
+    </div><br>
+    <div class="dtaa-box"><strong>DTAA credit &mdash; India-US Treaty Article 23 (file Form 67)</strong>
+    Creditable US taxes = ECI income tax ${fmt(eciTax)} + FDAP tax ${fmt(fdapTax)} = <strong>${fmt(creditableUS)}</strong><br>
+    The ${fmt(earlyPenaltyAmt)} early withdrawal penalty is an IRS penalty &mdash; excluded from DTAA credit.<br><br>
+    DTAA credit = lower of India tax (&#8377;${Math.round(totalIndiaTax*exRate).toLocaleString()}) or creditable US taxes (&#8377;${Math.round(creditableUS*exRate).toLocaleString()}) = <strong>&#8377;${Math.round(dtaaCredit*exRate).toLocaleString()}</strong><br>
+    <strong>Net India tax after DTAA = &#8377;${Math.round(netIndiaTax*exRate).toLocaleString()} (~${fmt(netIndiaTax)})</strong><br><br>
+    File Form 67 before ITR. India advance tax: Jun 15 (15%), Sep 15 (45%), Dec 15 (75%), Mar 15 (100%)</div>
+    <br><div class="info-box"><strong>Section 89A / Form 10-EE &mdash; 401(k) India tax deferral</strong>
+    ROR taxpayers can elect to pay India tax on US retirement account income only in the year of actual withdrawal (not on annual accruals). File Form 10-EE before ITR due date. This can significantly reduce interest/penalty on advance tax for 401k distributions.</div>`;
+  }
+  document.getElementById('india-content').innerHTML=indiaHtml;
+
+  // ── SUMMARY ───────────────────────────────
+  const totalCombinedObligation = totalUSOblig + (hasStateTax ? totalStateTax : 0);
+  let sumCards='';
+  sumCards += card('Net rental income',fmt(netRental),'After all deductions',netRental<0?'danger':'');
+  sumCards += card('Total ECI (rental + 401k)',fmt(totalECI),'Taxed together at graduated NRA rates','');
+  sumCards += card('Federal tax obligation',fmt(totalUSOblig),'ECI tax + penalty + FDAP'+(saleOn?' + sale':''),'warn');
+  sumCards += card(irsBalance<=0?'Federal refund (IRS)':'Federal balance owed',fmt(Math.abs(irsBalance)),
+    irsBalance<=0?'File Form 1040-NR to claim':'Pay when filing Form 1040-NR',
+    irsBalance<=0?'ok':'danger');
+  if (hasStateTax) {
+    sumCards += card('State tax obligation (' + stateCode + ')', fmt(totalStateTax), stateRatePct.toFixed(2) + '% on ECI + FDAP' + (saleOn?' + sale':''), 'warn');
+    sumCards += card(stateBalance<=0?'State refund':'State balance owed', fmt(Math.abs(stateBalance)),
+      stateBalance<=0?'Refund on filing state return':'Pay on filing state return',
+      stateBalance<=0?'ok':'danger');
+    sumCards += card('Total US obligation (federal + state)', fmt(totalCombinedObligation), 'Combined federal + ' + stateCode + ' state tax + penalty', 'danger');
+  }
+  if (earlyPenalty) sumCards += card('Early withdrawal penalty',fmt(earlyPenaltyAmt),'IRC \u00a772(t) \u2014 not DTAA-creditable','danger');
+  if (saleOn) {
+    sumCards += card('FIRPTA withheld at closing',fmt(firptaWithheld),'15% of gross sale price','warn');
+    sumCards += card(saleRefund>=0?'FIRPTA refund':'Sale balance owed',fmt(Math.abs(saleRefund)),saleRefund>=0?'File Form 1040-NR':'Pay with 1040-NR',saleRefund>=0?'ok':'danger');
+  }
+  document.getElementById('summary-cards').innerHTML=sumCards;
+  document.getElementById('caveat-text').innerHTML=`Indicative estimate for planning only. 401(k) treated as ECI (deferred compensation) taxed at NRA graduated rates &mdash; verify with your CPA whether DTAA Article 20 periodic pension exemption applies to your specific withdrawal structure. FDAP passive income (I-Bond/Treasury interest) taxed at flat 30% with no withholding at source. NRAs generally exempt from 3.8% NIIT. ${hasStateTax ? 'State tax computed at flat rate on ECI + FDAP &mdash; actual state tax may vary by filing status and deductions; verify with your state CPA.' : 'No state selected &mdash; state taxes not computed.'} India figures use ~&#8377;84/USD, excluding surcharge and 4% Health &amp; Education Cess. Section 89A / Form 10-EE may defer India tax on 401(k). Consult a cross-border CPA and CA before filing.`;
+
+  reportData={year,indiaStatus,indiaSlab,grossRent,mortgage,propTax,mgmt,insurance,hoa,otherExp,
+    netRental,totalECI,eciTax,eciRows:eciDetail.rows,earlyPenalty,earlyPenaltyAmt,
+    lumpsum,lumpsumWithheld,fdap,fdapTax,fdapWithheld,
+    totalUSOblig,totalWithheld,irsBalance,
+    hasStateTax,stateName,stateCode,stateRatePct,totalStateTax,stateWithheld,stateBalance,stateECITax,stateFDAPTax,stateSaleTaxCalc,saleGainForState,
+    totalCombinedObligation,
+    saleOn,salePrice,firptaWithheld,saleTaxActual,saleRefund,totalGain,
+    adjustedBasis,exclusion,deprRecaptureTax,capitalGainTax,userAge};
+
+  document.getElementById('results').classList.add('show');
+  document.getElementById('results').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+// ── PDF ────────────────────────────────────────────────────────
+function downloadReport() {
+  if (!reportData) { alert('Please run the calculation first.'); return; }
+  if (typeof window.jspdf==='undefined') { alert('PDF library still loading, please try again.'); return; }
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({unit:'pt',format:'letter'});
+  const d=reportData;
+  const pageW=612,M=48,W=pageW-M*2; let y=M;
+  const C={dark:[26,26,24],mid:[88,88,84],light:[148,148,144],
+    red:[170,30,30],green:[26,120,72],blue:[26,75,160],amber:[140,90,0],
+    bgGray:[245,245,243],bgBlue:[232,240,252],bgGreen:[228,245,236],bgRed:[252,234,234],bgWarn:[253,245,224]};
+  const sf=(sz,st='normal')=>{doc.setFontSize(sz);doc.setFont('helvetica',st);};
+  const sc=(c)=>doc.setTextColor(...c);
+  const checkPage=(n=40)=>{ if(y+n>752){doc.addPage();y=M;} };
+
+  doc.setFillColor(...C.dark); doc.rect(0,0,612,60,'F');
+  sc([255,255,255]); sf(17,'bold');
+  doc.text('NRI Dual-Country Tax Estimator',M,26);
+  sf(8.5); doc.setFont('helvetica','normal');
+  doc.text(`Tax Year ${d.year}  |  India: ${d.indiaStatus}  |  Slab: ${d.indiaSlab*100}%  |  Generated: ${new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})}`,M,42);
+  doc.text('For planning purposes only — not professional tax advice.',M,55);
+  y=76;
+
+  const secHead=(t)=>{
+    checkPage(36);
+    doc.setFillColor(...C.bgGray); doc.roundedRect(M,y,W,24,3,3,'F');
+    sf(8,'bold'); sc(C.mid); doc.text(t.toUpperCase(),M+10,y+15.5); y+=32;
+  };
+  const tRow=(lbl,val,opts={})=>{
+    const rowH=22; checkPage(rowH+4);
+    const vc=opts.neg?C.red:opts.pos?C.green:opts.warn?C.amber:C.dark;
+    if(opts.total){doc.setFillColor(...C.bgGray);doc.rect(M,y,W,rowH,'F');}
+    sf(opts.total?8.5:8,opts.total?'bold':'normal'); sc(C.dark);
+    const lines=doc.splitTextToSize(lbl,W-105);
+    const h=Math.max(rowH,lines.length*11+8);
+    if(opts.total&&lines.length>1){doc.setFillColor(...C.bgGray);doc.rect(M,y,W,h,'F');}
+    doc.text(lines,M+8,y+14); sc(vc); doc.text(val,M+W-6,y+14,{align:'right'});
+    doc.setDrawColor(218,218,214); doc.line(M,y+h,M+W,y+h); y+=h;
+  };
+  const sumCard=(lbl,val,sub,type='')=>{
+    checkPage(68);
+    const bg=type==='ok'?C.bgGreen:type==='warn'?C.bgWarn:type==='danger'?C.bgRed:type==='highlight'?C.bgBlue:C.bgGray;
+    const vc=type==='ok'?C.green:type==='warn'?C.amber:type==='danger'?C.red:type==='highlight'?C.blue:C.dark;
+    doc.setFillColor(...bg); doc.roundedRect(M,y,W,62,4,4,'F');
+    sf(8); sc(C.mid); doc.text(lbl,M+10,y+16);
+    sf(16,'bold'); sc(vc); doc.text(val,M+10,y+38);
+    sf(7.5); doc.setFont('helvetica','normal'); sc(C.light);
+    doc.text(doc.splitTextToSize(sub,W-20)[0],M+10,y+52); y+=72;
+  };
+  const infoBox=(lines,type='blue')=>{
+    checkPage(50);
+    const bg=type==='green'?C.bgGreen:C.bgBlue, tc=type==='green'?C.green:C.blue;
+    const all=Array.isArray(lines)?lines:doc.splitTextToSize(lines,W-20);
+    const h=all.length*11+18;
+    doc.setFillColor(...bg); doc.roundedRect(M,y,W,h,4,4,'F');
+    sf(8); sc(tc); doc.text(all,M+10,y+13); y+=h+8;
+  };
+
+  // Rental
+  secHead('US Rental Income (Annual)');
+  tRow('Gross rental income',fmt(d.grossRent));
+  if(d.mortgage) tRow('Mortgage interest paid',fmt(-d.mortgage),{neg:true});
+  if(d.propTax)  tRow('Property tax',fmt(-d.propTax),{neg:true});
+  if(d.mgmt)     tRow('Property management fees',fmt(-d.mgmt),{neg:true});
+  if(d.insurance)tRow('Home insurance',fmt(-d.insurance),{neg:true});
+  if(d.hoa)      tRow('HOA fees',fmt(-d.hoa),{neg:true});
+  if(d.otherExp) tRow('Other deductible expenses',fmt(-d.otherExp),{neg:true});
+  tRow('Net rental income',fmt(d.netRental),{total:true,neg:d.netRental<0,pos:d.netRental>=0}); y+=12;
+
+  // ECI
+  secHead('Total ECI (Net Rental + 401k) — Graduated NRA Rates');
+  tRow('Net rental income (ECI component)',fmt(Math.max(0,d.netRental)));
+  tRow('401(k) / IRA withdrawal (deferred compensation ECI)',fmt(d.lumpsum));
+  tRow('Total ECI',fmt(d.totalECI),{total:true});
+  d.eciRows.forEach(r=>tRow(`${(r.rate*100).toFixed(0)}% on $${Math.round(r.from).toLocaleString()} - $${Math.round(r.to).toLocaleString()}`,fmt(r.t),{neg:true}));
+  tRow('Income tax on ECI',fmt(d.eciTax),{total:true,neg:true});
+  if(d.totalECI>0) tRow('Effective tax rate on ECI',(d.eciTax/d.totalECI*100).toFixed(1)+'%',{neg:true});
+  if(d.earlyPenalty){
+    tRow(`Early withdrawal penalty @ 10% (IRC 72t) — age ${d.userAge} < 59.5`,fmt(d.earlyPenaltyAmt),{neg:true});
+    tRow('Total ECI obligation (income tax + penalty)',fmt(d.eciTax+d.earlyPenaltyAmt),{total:true,neg:true});
+    infoBox('The 10% early withdrawal penalty is an IRS penalty, NOT a tax. It is not creditable under the India-US DTAA — pure additional cost with no India offset.');
+  }
+  y+=12;
+
+  // FDAP
+  if(d.fdap>0){
+    secHead('FDAP Income — Flat 30%');
+    tRow('FDAP gross income',fmt(d.fdap));
+    tRow('Tax owed @ 30%',fmt(d.fdapTax),{neg:true});
+    if(d.fdapWithheld>0){ tRow('Already withheld at source',fmt(d.fdapWithheld),{pos:true}); tRow('FDAP tax still to pay with 1040-NR',fmt(d.fdapTax-d.fdapWithheld),{total:true,neg:d.fdapTax>d.fdapWithheld}); }
+    else { tRow('Withheld at source: $0 (e.g. I-Bond, Treasury direct)','',{}); tRow('FDAP tax to pay when filing 1040-NR',fmt(d.fdapTax),{total:true,neg:true}); }
+    y+=12;
+  }
+
+  // Sale
+  if(d.saleOn){
+    secHead('Property Sale & FIRPTA');
+    tRow('Sale price',fmt(d.salePrice)); tRow('Adjusted basis',fmt(d.adjustedBasis));
+    tRow('Total gain before exclusion',fmt(d.totalGain),{total:true});
+    if(d.exclusion) tRow('Section 121 exclusion',fmt(-d.exclusion),{pos:true});
+    tRow('Depreciation recapture tax @ 25%',fmt(d.deprRecaptureTax),{neg:true});
+    tRow('Capital gains tax',fmt(d.capitalGainTax),{neg:true});
+    tRow('Actual US tax on sale',fmt(d.saleTaxActual),{total:true,neg:true});
+    tRow('FIRPTA withheld at closing (15% of gross)',fmt(d.firptaWithheld),{neg:true});
+    tRow(d.saleRefund>=0?'Estimated FIRPTA refund (file Form 1040-NR)':'Balance tax due on sale',
+      fmt(Math.abs(d.saleRefund)),{total:true,pos:d.saleRefund>=0,neg:d.saleRefund<0}); y+=12;
+  }
+
+  // IRS Reconciliation
+  secHead('IRS Withholding Reconciliation — Balance Due or Refund');
+  tRow('ECI income tax (rental + 401k at graduated rates)',fmt(d.eciTax),{neg:true});
+  if(d.earlyPenalty) tRow('Early withdrawal penalty (10%)',fmt(d.earlyPenaltyAmt),{neg:true});
+  if(d.fdap>0) tRow('FDAP tax @ 30%',fmt(d.fdapTax),{neg:true});
+  if(d.saleOn) tRow('Property sale tax',fmt(d.saleTaxActual),{neg:true});
+  tRow('Total US tax obligation',fmt(d.totalUSOblig),{total:true,neg:true});
+  if(d.lumpsumWithheld>0) tRow('401(k) withholding remitted (Form 1099-R)',fmt(d.lumpsumWithheld),{pos:true});
+  if(d.fdapWithheld>0) tRow('FDAP withholding remitted',fmt(d.fdapWithheld),{pos:true});
+  if(d.saleOn&&d.firptaWithheld>0) tRow('FIRPTA withheld at closing',fmt(d.firptaWithheld),{pos:true});
+  tRow('Total already withheld / paid to IRS',fmt(d.totalWithheld),{total:true,pos:true});
+  tRow(d.irsBalance<=0?'IRS REFUND — file Form 1040-NR to claim':'BALANCE DUE TO IRS — pay with Form 1040-NR',
+    d.irsBalance<=0?fmt(Math.abs(d.irsBalance))+' refund':fmt(d.irsBalance)+' owed',
+    {total:true,pos:d.irsBalance<=0,neg:d.irsBalance>0}); y+=12;
+
+  // State Tax
+  if(d.hasStateTax){
+    secHead(`US State Tax — ${d.stateName || d.stateCode} @ ${d.stateRatePct.toFixed(2)}%`);
+    infoBox(['Most US states tax NRA rental income and 401(k) distributions at regular income tax rates.',
+      'State taxes are applied at flat rate on ECI (net rental + 401k) and FDAP. Most states do not offer',
+      'preferential long-term capital gains rates — sale gains are taxed at the full state income tax rate.']);
+    tRow('Total ECI (net rental + 401k)',fmt(d.totalECI));
+    tRow('State tax on ECI @ '+d.stateRatePct.toFixed(2)+'%',fmt(d.stateECITax),{neg:true});
+    if(d.fdap>0){ tRow('FDAP income',fmt(d.fdap)); tRow('State tax on FDAP @ '+d.stateRatePct.toFixed(2)+'%',fmt(d.stateFDAPTax),{neg:true}); }
+    if(d.saleOn&&d.saleGainForState>0){ tRow('Property sale gain (net of exclusion)',fmt(d.saleGainForState)); tRow('State tax on sale gain @ '+d.stateRatePct.toFixed(2)+'% (no LTCG preference)',fmt(d.stateSaleTaxCalc),{neg:true}); }
+    tRow('Total state tax obligation',fmt(d.totalStateTax),{total:true,neg:true});
+    if(d.stateWithheld>0){ tRow('State withholding already paid',fmt(d.stateWithheld),{pos:true}); tRow(d.stateBalance<=0?'State refund':'State balance due',fmt(Math.abs(d.stateBalance)),{total:true,pos:d.stateBalance<=0,neg:d.stateBalance>0}); }
+    else { tRow('State withholding: $0 (typically paid on filing state return)','',{}); tRow('State tax to pay on filing state return',fmt(d.totalStateTax),{total:true,neg:true}); }
+    y+=12;
+  }
+
+  // India
+  secHead(`India Tax Treatment — ${d.indiaStatus} Status`);
+  if(d.indiaStatus==='RNOR'){
+    infoBox(['RNOR: All US-source income (rental, 401k, FDAP) is EXEMPT from Indian income tax.',
+      'Only India-source salary is taxable. No DTAA credit computation required.',
+      'Section 89A / Form 10-EE: elect to defer India tax on 401k to year of withdrawal.'],'green');
+  } else {
+    const er=84, iRT=Math.max(0,d.netRental)*d.indiaSlab, i4k=d.lumpsum*d.indiaSlab, iFD=d.fdap*d.indiaSlab;
+    const iTot=iRT+i4k+iFD, credUS=d.eciTax+d.fdapTax, dtaa=Math.min(credUS,iTot), netIT=Math.max(0,iTot-dtaa);
+    tRow('India tax on rental @ '+d.indiaSlab*100+'%','INR '+Math.round(iRT*er).toLocaleString());
+    if(d.lumpsum>0) tRow('India tax on 401(k) @ '+d.indiaSlab*100+'%','INR '+Math.round(i4k*er).toLocaleString());
+    if(d.fdap>0) tRow('India tax on FDAP @ '+d.indiaSlab*100+'%','INR '+Math.round(iFD*er).toLocaleString());
+    tRow('Total India tax before DTAA','INR '+Math.round(iTot*er).toLocaleString(),{total:true});
+    tRow('Creditable US taxes (ECI tax + FDAP tax, excl. penalty)','INR '+Math.round(credUS*er).toLocaleString(),{pos:true});
+    tRow('DTAA credit applied','INR '+Math.round(dtaa*er).toLocaleString(),{pos:true});
+    tRow('Net India tax after DTAA credit','INR '+Math.round(netIT*er).toLocaleString(),{total:true,neg:netIT>0,pos:netIT===0}); y+=8;
+    infoBox(['File Form 67 before ITR to claim DTAA credit. Advance tax: Jun 15 (15%), Sep 15 (45%), Dec 15 (75%), Mar 15 (100%).',
+      'Section 89A/Form 10-EE: pay India tax on 401k only in year of withdrawal, not on annual accruals.',
+      'Figures use ~INR 84/USD. Exclude surcharge and 4% Health & Education Cess.']);
+  }
+  y+=8;
+
+  // Summary
+  secHead('Overall Summary — Federal + State + India');
+  sumCard('Federal tax obligation (IRS)',fmt(d.totalUSOblig),'ECI tax + penalty + FDAP'+(d.saleOn?' + sale':''),'warn');
+  sumCard('Federal already withheld by IRS',fmt(d.totalWithheld),'401k + FDAP withholding'+(d.saleOn?' + FIRPTA':''),'ok');
+  sumCard(d.irsBalance<=0?'Federal refund expected (Form 1040-NR)':'Federal balance owed (Form 1040-NR)',
+    fmt(Math.abs(d.irsBalance)),
+    d.irsBalance<=0?`Obligation ${fmt(d.totalUSOblig)} minus withheld ${fmt(d.totalWithheld)}`:`Obligation ${fmt(d.totalUSOblig)} minus withheld ${fmt(d.totalWithheld)}`,
+    d.irsBalance<=0?'ok':'danger');
+  if(d.hasStateTax){
+    sumCard('State tax obligation (' + d.stateCode + ' @ ' + d.stateRatePct.toFixed(2) + '%)', fmt(d.totalStateTax), 'State tax on ECI + FDAP' + (d.saleOn?' + sale gain':''), 'warn');
+    sumCard(d.stateBalance<=0?'State refund':'State balance owed', fmt(Math.abs(d.stateBalance)), d.stateBalance<=0?'Refund on filing state return':'Due when filing state return', d.stateBalance<=0?'ok':'danger');
+    sumCard('Total US obligation (federal + state)', fmt(d.totalCombinedObligation), 'Combined federal + state tax + penalty', 'danger');
+  }
+  if(d.earlyPenalty) sumCard('Early withdrawal penalty — NOT DTAA-creditable',fmt(d.earlyPenaltyAmt),'IRC 72(t) — pure additional cost, no India offset','danger');
+  y+=8;
+
+  // Disclaimer
+  checkPage(60);
+  doc.setDrawColor(...C.bgGray); doc.setLineWidth(1); doc.line(M,y,M+W,y); y+=12;
+  sf(7.5); sc(C.light);
+  const disc=`DISCLAIMER: 401(k) treated as ECI (deferred compensation) at NRA graduated rates — verify with CPA whether DTAA Article 20 periodic pension exemption applies. FDAP flat 30% applies to passive interest/dividends with no withholding at source for I-Bonds/Treasury. NRAs generally exempt from 3.8% NIIT. State taxes not included. India figures use ~INR 84/USD, exclude surcharge and 4% Health & Education Cess. Section 89A/Form 10-EE may defer India tax on 401k accruals. Consult a cross-border CPA and CA before filing.`;
+  const dl=doc.splitTextToSize(disc,W); doc.text(dl,M,y); y+=dl.length*9.5+8;
+
+  const pCount=doc.internal.getNumberOfPages();
+  for(let i=1;i<=pCount;i++){ doc.setPage(i); sf(7); sc(C.light); doc.text('NRI Dual-Country Tax Estimator — Planning Estimate Only',M,780); doc.text(`Page ${i} of ${pCount}`,pageW-M,780,{align:'right'}); }
+  doc.save(`NRI_Tax_Report_${d.year}.pdf`);
+}
+</script>
+</body>
+</html>
